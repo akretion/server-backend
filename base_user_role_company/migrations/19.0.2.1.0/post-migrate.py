@@ -21,22 +21,21 @@ def _merge_role_lines(env):
         lambda line: (line.user_id, line.role_id, line.date_from, line.date_to)
     )
     for group in groups.values():
-        if len(group) < 2:
-            continue
-
         kept_line, merged_lines = group[0], group[1:]
         if all(line.company_ids for line in group):
-            companies = group.company_ids.filtered(
-                # remove the lines with company not anymore in user's companies
-                lambda company, user=group.user_id: company in user.company_ids
-            )
+            # drop roles lines for companies the user no longer has
+            companies = group.company_ids & group.user_id.company_ids
+            if not companies:  # the role applies nowhere anymore
+                group.unlink()
+                continue
         else:
             companies = env["res.company"]  # global
 
         _logger.info("Merge role lines %s into %s", merged_lines.ids, kept_line.id)
         # Unlink first, not to trigger the constrain `_check_role_company_unique`
         merged_lines.unlink()
-        kept_line.company_ids = companies
+        if kept_line.company_ids != companies:
+            kept_line.company_ids = companies
 
 
 @openupgrade.migrate()
@@ -52,10 +51,4 @@ def migrate(env, version):
     )
     openupgrade.drop_columns(env.cr, [("res_users_role_line", "company_id_old")])
 
-    # Since the former SQL constrain `UNIQUE (user_id, role_id, company_id)`
-    # is removed, the one from base_user_role `UNIQUE (user_id, role_id)` will apply.
-    # => We merge the lines 1st, and re-apply the contrain in 2nd. Note: in migration,
-    #    order, Odoo will do a 1st init() before `_merge_role_lines`, failing to apply
-    #    the SQL constrain, that's why we need to re-trigger it manually here.
     _merge_role_lines(env)
-    env["res.users.role.line"].init()
