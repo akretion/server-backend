@@ -3,6 +3,7 @@
 # License AGPL-3.0 or later (https://www.gnu.org/licenses/agpl).
 
 from odoo import fields, models
+from odoo.exceptions import UserError
 
 
 class IrUiMenu(models.Model):
@@ -43,30 +44,29 @@ class IrUiMenu(models.Model):
             menu.has_no_role = not bool(roles)
 
     def _search_role_ids(self, operator, value):
+        if operator in ("=", "!=") and not value:
+            return [("has_no_role", operator, True)]
         if operator not in ("in", "not in", "=", "!="):
-            return []
-
-        roles = self.env["res.users.role"]
-        if isinstance(value, (list, tuple)):
-            roles = roles.browse(value)
-        elif isinstance(value, int):
-            roles = roles.browse([value])
-
-        group_ids = []
-        for role in roles:
-            implied = role.group_id | role.group_id.trans_implied_ids
-            group_ids.extend(implied.ids)
-        menus = self.env["ir.ui.menu"].search([("groups_id", "in", group_ids)])
+            raise UserError(self.env._("Operation not supported"))
+        roles = self.env["res.users.role"].browse(
+            value if isinstance(value, list | tuple) else [value]
+        )
+        groups = roles.group_id | roles.group_id.trans_implied_ids
+        menus = self.with_context(**{"ir.ui.menu.full_list": True}).search(
+            [("groups_id", "in", groups.ids)]
+        )
         if operator in ("in", "="):
             return [("id", "in", menus.ids)]
-        else:
-            return [("id", "not in", menus.ids)]
+        return [("id", "not in", menus.ids)]
 
     def _search_has_no_role(self, operator, value):
-        if operator not in ("=", "!="):
-            return []
-        menus_with_roles = self.env["ir.ui.menu"].search([("groups_id", "!=", False)])
-        if (operator == "=" and value) or (operator == "!=" and not value):
+        if operator not in ("=", "!=") or not isinstance(value, bool):
+            raise UserError(self.env._("Operation not supported"))
+        roles = self.env["res.users.role"].search([])
+        groups = roles.group_id | roles.group_id.trans_implied_ids
+        menus_with_roles = self.with_context(**{"ir.ui.menu.full_list": True}).search(
+            [("groups_id", "in", groups.ids)]
+        )
+        if (operator == "=") == value:
             return [("id", "not in", menus_with_roles.ids)]
-        else:
-            return [("id", "in", menus_with_roles.ids)]
+        return [("id", "in", menus_with_roles.ids)]

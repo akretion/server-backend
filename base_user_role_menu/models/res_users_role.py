@@ -12,30 +12,26 @@ class ResUsersRole(models.Model):
         comodel_name="ir.ui.menu",
         string="Accessible Menus",
         compute="_compute_menu_ids",
-        help="All menus accessible through this role.",
+        help="Menus restricted to the groups of this role.",
     )
     menu_count = fields.Integer(
-        string="Menu Count",
         compute="_compute_menu_ids",
     )
 
     def _compute_menu_ids(self):
+        menus = self.env["ir.ui.menu"].with_context(**{"ir.ui.menu.full_list": True})
         for role in self:
             implied_groups = role.group_id | role.group_id.trans_implied_ids
-            menus = self.env["ir.ui.menu"].search([])
-            filtered_menus = menus.filtered(
-                lambda menu: any(group in menu.groups_id for group in implied_groups)
-            )
-            role.menu_ids = filtered_menus
-            role.menu_count = len(filtered_menus)
+            role.menu_ids = menus.search([("groups_id", "in", implied_groups.ids)])
+            role.menu_count = len(role.menu_ids)
 
     def action_view_menus(self):
         self.ensure_one()
         return {
             "type": "ir.actions.act_window",
-            "name": "Menus — %s" % self.name,
+            "name": self.env._("Menus — %s", self.name),
             "res_model": "ir.ui.menu",
-            "view_mode": "tree,form",
+            "view_mode": "list,form",
             "domain": [("id", "in", self.menu_ids.ids)],
-            "context": {"default_role_id": self.id},
+            "context": {"ir.ui.menu.full_list": True},
         }
