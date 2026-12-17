@@ -30,7 +30,7 @@ class TestUserRoleCompany(TestUserRoleCommon):
         not change the user's permissions.
         """
         # Just browse 'test_user' by another user
-        system_user = self.env.ref("base.user_root").user_ids
+        system_user = self.env.ref("base.user_root")
         test_user_browsed = self.test_user.with_user(system_user).with_context(
             allowed_company_ids=self.company2.ids
         )

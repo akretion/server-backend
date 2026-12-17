@@ -32,7 +32,6 @@ def _merge_role_lines(env):
             companies = env["res.company"]  # global
 
         _logger.info("Merge role lines %s into %s", merged_lines.ids, kept_line.id)
-        # Unlink first, not to trigger the constrain `_check_role_company_unique`
         merged_lines.unlink()
         if kept_line.company_ids != companies:
             kept_line.company_ids = companies

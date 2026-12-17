@@ -81,7 +81,7 @@ class ResUsers(models.Model):
     @tools.ormcache("self.id", "tuple(self._get_role_companies().ids)")
     def _get_group_ids(self):
         """ORM override WITHOUT calling super(), else it returns parent cache
-        We add 'self.env.companies.ids' in @tools.ormcache.
+        We add 'self._get_role_companies().ids' in @tools.ormcache.
         To keep synched with: addons/base/models/res_users::_get_group_ids"""
         self.ensure_one()
         return self.all_group_ids._ids
@@ -124,7 +124,7 @@ class ResUsers(models.Model):
         # Someone (`self.env.user`) is browsing another user (`self`).
         # Do **NOT** return:
         # - `self.env.companies`: this would mix caller's context with the cache key of
-        #   `_get_groups_ids` of another user
+        #   `_get_group_ids` of another user
         # - `self.company_ids`: the intersection could store a wrong `res.users.share`,
         #   thus blocking the access to backend for the user. We have more chance of
         #   having it right with `company_id`.
